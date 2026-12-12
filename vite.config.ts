@@ -4,7 +4,21 @@ import tailwindcss from "@tailwindcss/vite";
 import fs from "node:fs";
 import path from "node:path";
 
-import siteConfiguration from "./.figma/make/site.json";
+// Figma Make keeps site settings in .figma/make/site.json, but that folder is not part of the
+// exported repository. Load it only when it exists so the project also runs standalone.
+const siteConfiguration = loadSiteConfiguration();
+
+function loadSiteConfiguration(): FigmaSiteConfiguration {
+  const fallback: FigmaSiteConfiguration = { title: "OwnPhoto" };
+  const file = path.resolve(__dirname, ".figma/make/site.json");
+  if (!fs.existsSync(file)) return fallback;
+  try {
+    return { ...fallback, ...(JSON.parse(fs.readFileSync(file, "utf8")) as FigmaSiteConfiguration) };
+  } catch (error) {
+    console.warn(`[vite.config] Ignoring invalid ${file}: ${String(error)}`);
+    return fallback;
+  }
+}
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
