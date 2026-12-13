@@ -335,6 +335,159 @@
     border-color: #78716c;
   }
 
+  .timeline-view-switch {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border: 1px solid #e3e0da;
+    border-radius: 9px;
+    background: white;
+    padding: 3px;
+  }
+
+  .timeline-view-switch button {
+    height: 28px;
+    border-radius: 6px;
+    padding: 0 11px;
+    color: #8a857e;
+    font-size: 11px;
+    font-weight: 600;
+    transition: 150ms ease;
+  }
+
+  .timeline-view-switch button:hover {
+    color: #292524;
+  }
+
+  .timeline-view-switch button.active {
+    background: #eeece7;
+    color: #292524;
+    box-shadow: 0 1px 2px rgb(28 25 23 / 0.04);
+  }
+
+  .timeline-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .timeline-year-section {
+    position: relative;
+    margin-bottom: 64px;
+  }
+
+  .timeline-year-section:last-child {
+    margin-bottom: 16px;
+  }
+
+  .timeline-year-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 24px;
+    color: #a8a29e;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .timeline-year-number {
+    color: #1d1d1b;
+    font-size: clamp(32px, 4vw, 48px);
+    font-weight: 500;
+    letter-spacing: -0.055em;
+    line-height: 1;
+  }
+
+  .timeline-year-months {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 14px;
+  }
+
+  .timeline-year-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .timeline-year-grid > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .timeline-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .timeline-photo-grid.is-compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .timeline-photo {
+    border-radius: 3px;
+  }
+
+  .timeline-photo.compact {
+    aspect-ratio: 1;
+  }
+
+  .timeline-rail {
+    position: sticky;
+    top: 96px;
+    max-height: calc(100dvh - 120px);
+    overflow: auto;
+    border-left: 1px solid #e7e5e0;
+    padding-left: 16px;
+    scrollbar-width: none;
+  }
+
+  .timeline-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .timeline-rail-label {
+    margin-bottom: 13px;
+    color: #b0aca5;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .timeline-rail-group {
+    margin-bottom: 14px;
+  }
+
+  .timeline-rail-group > button {
+    color: #57534e;
+    font-size: 11px;
+    font-weight: 700;
+    transition: 150ms ease;
+  }
+
+  .timeline-rail-months {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px 5px;
+    margin-top: 5px;
+  }
+
+  .timeline-rail-months button {
+    border-radius: 3px;
+    color: #aaa59e;
+    font-size: 9px;
+    line-height: 18px;
+    text-align: left;
+    transition: 150ms ease;
+  }
+
+  .timeline-rail button:hover,
+  .timeline-rail button.active {
+    color: #2563eb;
+  }
+
   .animate-in {
     animation: enter 180ms ease-out both;
   }
@@ -372,5 +525,69 @@
 
   .photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .timeline-view-switch {
+    width: 100%;
+  }
+
+  .timeline-view-switch button {
+    flex: 1;
+  }
+
+  .timeline-year-months,
+  .timeline-photo-grid,
+  .timeline-photo-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .timeline-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .timeline-rail {
+    position: sticky;
+    z-index: 8;
+    top: 72px;
+    order: -1;
+    width: 100%;
+    max-height: none;
+    overflow-x: auto;
+    border: 1px solid #e7e5e0;
+    border-radius: 10px;
+    background: rgb(253 252 249 / 0.94);
+    padding: 10px 12px;
+    backdrop-filter: blur(14px);
+  }
+
+  .timeline-rail-label {
+    display: none;
+  }
+
+  .timeline-rail-years {
+    display: flex;
+    width: max-content;
+    gap: 20px;
+  }
+
+  .timeline-rail-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .timeline-rail-months {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+  }
+
+  .timeline-year-months {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
