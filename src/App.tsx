@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Album as AlbumIcon,
   ArchiveRestore,
+  CalendarRange,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -31,11 +32,13 @@ import {
 import PhotoImage from "./components/PhotoImage";
 import { demoStore, initialAlbums, initialPhotos, type Album, type Photo } from "./data/photos";
 
-type View = "photos" | "favorites" | "albums" | "recent" | "trash" | "settings";
+type View = "photos" | "timeline" | "favorites" | "albums" | "recent" | "trash" | "settings";
 type Sort = "newest" | "oldest" | "name";
+type TimelineMode = "year" | "month" | "all";
 
 const nav: { id: View; label: string; icon: typeof ImageIcon }[] = [
   { id: "photos", label: "All Photos", icon: ImageIcon },
+  { id: "timeline", label: "Timeline", icon: CalendarRange },
   { id: "favorites", label: "Favorites", icon: Heart },
   { id: "albums", label: "Albums", icon: AlbumIcon },
   { id: "recent", label: "Recently Added", icon: Grid2X2 },
@@ -391,6 +394,18 @@ export default function App() {
           />
         ) : view === "settings" ? (
           <SettingsPage />
+        ) : view === "timeline" ? (
+          <TimelinePage
+            photos={visiblePhotos}
+            favorites={favorites}
+            selected={selected}
+            onOpen={setViewer}
+            onToggleFavorite={toggleFavorite}
+            onToggleSelected={toggleSelected}
+            onClearSelection={() => setSelected([])}
+            onAddToAlbum={() => setAlbumModal("add")}
+            onDelete={() => setConfirmDelete(selected)}
+          />
         ) : (
           <section className="px-5 py-7 lg:px-8 lg:py-9">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -798,6 +813,318 @@ export default function App() {
         </Modal>
       )}
     </div>
+  );
+}
+
+function TimelinePage({
+  photos,
+  favorites,
+  selected,
+  onOpen,
+  onToggleFavorite,
+  onToggleSelected,
+  onClearSelection,
+  onAddToAlbum,
+  onDelete,
+}: {
+  photos: Photo[];
+  favorites: string[];
+  selected: string[];
+  onOpen: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onToggleSelected: (id: string) => void;
+  onClearSelection: () => void;
+  onAddToAlbum: () => void;
+  onDelete: () => void;
+}) {
+  const [mode, setMode] = useState<TimelineMode>("month");
+  const [activeJump, setActiveJump] = useState<string | null>(null);
+
+  const years = useMemo(() => {
+    const sorted = [...photos].sort((a, b) => +new Date(b.date) - +new Date(a.date));
+    const grouped = new Map<
+      number,
+      Map<number, { key: string; label: string; shortLabel: string; photos: Photo[] }>
+    >();
+
+    sorted.forEach((photo) => {
+      const date = new Date(photo.date);
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      if (!grouped.has(year)) grouped.set(year, new Map());
+      const yearMonths = grouped.get(year)!;
+      if (!yearMonths.has(month)) {
+        yearMonths.set(month, {
+          key: `${year}-${String(month + 1).padStart(2, "0")}`,
+          label: new Intl.DateTimeFormat("en-US", { month: "long" }).format(date),
+          shortLabel: new Intl.DateTimeFormat("en-US", { month: "short" }).format(date),
+          photos: [],
+        });
+      }
+      yearMonths.get(month)!.photos.push(photo);
+    });
+
+    return [...grouped.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([year, months]) => ({
+        year,
+        photos: [...months.values()].flatMap((month) => month.photos),
+        months: [...months.entries()].sort(([a], [b]) => b - a).map(([, month]) => month),
+      }));
+  }, [photos]);
+
+  const jumpTo = (id: string) => {
+    setActiveJump(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const tile = (photo: Photo, compact = false) => (
+    <TimelinePhoto
+      key={photo.id}
+      photo={photo}
+      compact={compact}
+      favorite={favorites.includes(photo.id)}
+      selected={selected.includes(photo.id)}
+      selectionActive={selected.length > 0}
+      onOpen={() => onOpen(photo.id)}
+      onToggleFavorite={() => onToggleFavorite(photo.id)}
+      onToggleSelected={() => onToggleSelected(photo.id)}
+    />
+  );
+
+  return (
+    <section className="timeline-page px-5 py-7 lg:px-8 lg:py-9">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-stone-400">
+            Rediscover your library
+          </p>
+          <h2 className="text-[28px] font-medium tracking-[-0.04em]">Your timeline</h2>
+          <p className="mt-1 max-w-lg text-sm leading-6 text-stone-500">
+            {photos.length} memories across {years.length} {years.length === 1 ? "year" : "years"},
+            organized by when they happened.
+          </p>
+        </div>
+        <div className="timeline-view-switch" role="tablist" aria-label="Timeline view">
+          {(
+            [
+              ["year", "Year"],
+              ["month", "Month"],
+              ["all", "All Photos"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              role="tab"
+              aria-selected={mode === value}
+              className={mode === value ? "active" : ""}
+              onClick={() => setMode(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {selected.length > 0 && (
+        <div className="sticky top-[84px] z-10 mb-5 flex items-center gap-2 rounded-xl border border-stone-200 bg-white/95 p-2 pl-4 shadow-lg shadow-stone-900/5 backdrop-blur">
+          <span className="mr-auto text-sm font-medium">{selected.length} selected</span>
+          <button className="secondary-button" onClick={onAddToAlbum}>
+            <FolderPlus size={15} /> Add to album
+          </button>
+          <button className="danger-button" onClick={onDelete}>
+            <Trash2 size={15} /> Move to trash
+          </button>
+          <IconButton label="Clear selection" onClick={onClearSelection}>
+            <X size={17} />
+          </IconButton>
+        </div>
+      )}
+
+      {years.length ? (
+        <div className="timeline-layout">
+          <div className="min-w-0">
+            {mode === "year"
+              ? years.map((year) => (
+                  <section
+                    id={`timeline-year-${year.year}`}
+                    key={year.year}
+                    className="timeline-year-section scroll-mt-28"
+                  >
+                    <div className="timeline-year-heading">
+                      <span className="timeline-year-number">{year.year}</span>
+                      <span>
+                        {year.photos.length} {year.photos.length === 1 ? "photo" : "photos"} ·{" "}
+                        {year.months.length} {year.months.length === 1 ? "month" : "months"}
+                      </span>
+                    </div>
+                    <div className="timeline-year-months">
+                      {year.months.map((month) => (
+                        <div
+                          id={`timeline-month-${month.key}`}
+                          key={month.key}
+                          className="scroll-mt-28"
+                        >
+                          <div className="mb-3 flex items-baseline justify-between">
+                            <h3 className="text-sm font-semibold">{month.label}</h3>
+                            <span className="text-[11px] text-stone-400">
+                              {month.photos.length}{" "}
+                              {month.photos.length === 1 ? "memory" : "memories"}
+                            </span>
+                          </div>
+                          <div className="timeline-year-grid">
+                            {month.photos.map((photo) => tile(photo, true))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))
+              : years.map((year) => (
+                  <section
+                    id={`timeline-year-${year.year}`}
+                    key={year.year}
+                    className="timeline-year-section scroll-mt-28"
+                  >
+                    <div className="timeline-year-heading">
+                      <span className="timeline-year-number">{year.year}</span>
+                      <span>{year.photos.length} photos</span>
+                    </div>
+                    <div className={mode === "all" ? "space-y-9" : "space-y-12"}>
+                      {year.months.map((month) => (
+                        <div
+                          id={`timeline-month-${month.key}`}
+                          key={month.key}
+                          className="scroll-mt-28"
+                        >
+                          <div className="mb-4 flex items-end justify-between border-b border-stone-200/80 pb-3">
+                            <div>
+                              <h3 className="text-xl font-medium tracking-[-0.03em]">
+                                {month.label}
+                              </h3>
+                              <p className="mt-1 text-xs text-stone-400">
+                                {month.photos.length}{" "}
+                                {month.photos.length === 1 ? "photo" : "photos"}
+                              </p>
+                            </div>
+                            <span className="text-xs font-medium text-stone-300">{year.year}</span>
+                          </div>
+                          <div
+                            className={`timeline-photo-grid ${mode === "all" ? "is-compact" : ""}`}
+                          >
+                            {month.photos.map((photo) => tile(photo, mode === "all"))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+          </div>
+
+          <aside className="timeline-rail" aria-label="Jump through timeline">
+            <div className="timeline-rail-label">Jump to</div>
+            <div className="timeline-rail-years">
+              {years.map((year) => (
+                <div key={year.year} className="timeline-rail-group">
+                  <button
+                    className={activeJump === `timeline-year-${year.year}` ? "active" : ""}
+                    onClick={() => jumpTo(`timeline-year-${year.year}`)}
+                  >
+                    {year.year}
+                  </button>
+                  <div className="timeline-rail-months">
+                    {year.months.map((month) => (
+                      <button
+                        key={month.key}
+                        className={
+                          activeJump === `timeline-month-${month.key}` ? "active" : undefined
+                        }
+                        onClick={() => jumpTo(`timeline-month-${month.key}`)}
+                        aria-label={`Jump to ${month.label} ${year.year}`}
+                      >
+                        {month.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
+      ) : (
+        <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
+          <div className="mb-5 flex size-12 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-400">
+            <CalendarRange size={20} />
+          </div>
+          <h3 className="text-base font-medium">No moments found</h3>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-stone-500">
+            Try clearing your search to explore your full timeline.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TimelinePhoto({
+  photo,
+  compact,
+  favorite,
+  selected,
+  selectionActive,
+  onOpen,
+  onToggleFavorite,
+  onToggleSelected,
+}: {
+  photo: Photo;
+  compact: boolean;
+  favorite: boolean;
+  selected: boolean;
+  selectionActive: boolean;
+  onOpen: () => void;
+  onToggleFavorite: () => void;
+  onToggleSelected: () => void;
+}) {
+  return (
+    <article
+      className={`photo-tile timeline-photo group ${compact ? "compact" : ""} ${selected ? "selected" : ""}`}
+      onDoubleClick={onOpen}
+    >
+      <button
+        className="absolute inset-0 z-[1]"
+        onClick={() => (selectionActive ? onToggleSelected() : onOpen())}
+        aria-label={`Open ${photo.title}`}
+      />
+      <PhotoImage
+        photo={photo}
+        className="absolute inset-0 transition duration-500 group-hover:scale-[1.025]"
+      />
+      <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/55 via-black/10 to-transparent opacity-70 transition group-hover:opacity-100" />
+      <button
+        className={`selection-check ${selected ? "visible" : ""}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggleSelected();
+        }}
+        aria-label={`Select ${photo.title}`}
+      >
+        {selected && <Check size={13} strokeWidth={3} />}
+      </button>
+      <button
+        className={`favorite-button ${favorite ? "visible text-white" : ""}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggleFavorite();
+        }}
+        aria-label={`Favorite ${photo.title}`}
+      >
+        <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+      </button>
+      <div className="absolute inset-x-0 bottom-0 z-[2] p-3 text-white">
+        <p className="truncate text-xs font-medium">{photo.title}</p>
+        {!compact && <p className="mt-1 truncate text-[10px] text-white/70">{photo.location}</p>}
+      </div>
+    </article>
   );
 }
 
