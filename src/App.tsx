@@ -308,7 +308,7 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => changeView(item.id)}
-                className={`nav-item ${view === item.id && !activeAlbum ? "active" : ""}`}
+                className={`nav-item ${item.id === "timeline" ? "timeline-accent" : ""} ${view === item.id && !activeAlbum ? "active" : ""}`}
               >
                 <Icon size={18} strokeWidth={1.7} />
                 {sidebarOpen && <span>{item.label}</span>}
